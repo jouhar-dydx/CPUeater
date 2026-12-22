@@ -1,3 +1,3 @@
-module github.com/jouhar-dydx/CPUeater
+module github.com/jouhariya/CPUeater
 
 go 1.26.8

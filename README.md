@@ -1,6 +1,6 @@
 # CPUeater
 
-[![ci](https://github.com/jouhar-dydx/CPUeater/actions/workflows/ci.yml/badge.svg)](https://github.com/jouhar-dydx/CPUeater/actions/workflows/ci.yml)
+[![ci](https://github.com/jouhariya/CPUeater/actions/workflows/ci.yml/badge.svg)](https://github.com/jouhariya/CPUeater/actions/workflows/ci.yml)
 
 **Shows what is eating the CPU on a Linux machine, and explains why an app is being slowed down by its CPU limit.**
 
@@ -113,23 +113,23 @@ This is a benchmark with a made-up load. Your own app will give other numbers, s
 Download the ready-made program for Intel and AMD machines:
 
 ```bash
-curl -fLO https://github.com/jouhar-dydx/CPUeater/releases/latest/download/CPUeater-linux-amd64
+curl -fLO https://github.com/jouhariya/CPUeater/releases/latest/download/CPUeater-linux-amd64
 chmod +x CPUeater-linux-amd64
 sudo mv CPUeater-linux-amd64 /usr/local/bin/CPUeater
 ```
 
-For ARM machines, such as AWS Graviton or a Raspberry Pi with a 64-bit system, use `CPUeater-linux-arm64` instead. The [release page](https://github.com/jouhar-dydx/CPUeater/releases) also has `checksums.txt`, so you can check your download.
+For ARM machines, such as AWS Graviton or a Raspberry Pi with a 64-bit system, use `CPUeater-linux-arm64` instead. The [release page](https://github.com/jouhariya/CPUeater/releases) also has `checksums.txt`, so you can check your download.
 
 With Go:
 
 ```bash
-go install github.com/jouhar-dydx/CPUeater@latest
+go install github.com/jouhariya/CPUeater@latest
 ```
 
 From source:
 
 ```bash
-git clone https://github.com/jouhar-dydx/CPUeater
+git clone https://github.com/jouhariya/CPUeater
 cd CPUeater
 go build
 ```
