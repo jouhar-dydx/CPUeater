@@ -14,11 +14,11 @@ import (
 
 // App is one group and what we found out about it.
 type App struct {
-	Name  string
-	Limit float64
-	Rates Rates
-	Cause string
-	Fix   string
+	Folder string
+	Limit  float64
+	Rates  Rates
+	Cause  string
+	Fix    string
 }
 
 // findGroups returns the folder of every group that has processes or a limit.
@@ -70,7 +70,7 @@ func scan(groups []string, wait time.Duration) []App {
 
 			lock.Lock()
 			defer lock.Unlock()
-			apps = append(apps, App{filepath.Base(group), limit, rates, cause, fix})
+			apps = append(apps, App{group, limit, rates, cause, fix})
 		})
 	}
 	wg.Wait()
@@ -94,6 +94,7 @@ func showAll(top string) error {
 		return a.Used > b.Used
 	})
 
+	pods := podNames("/var/log/containers")
 	table := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
 	fmt.Fprintln(table, "NAME\tLIMIT\tUSED\tTHROTTLED\tCAUSE\tFIX")
 	for i, app := range apps {
@@ -109,7 +110,7 @@ func showAll(top string) error {
 			fix = app.Fix
 		}
 		fmt.Fprintf(table, "%s\t%s\t%.2f\t%.0f%%\t%s\t%s\n",
-			app.Name, limit, app.Rates.Used, app.Rates.Throttled, app.Cause, fix)
+			nameOf(app.Folder, top, pods), limit, app.Rates.Used, app.Rates.Throttled, app.Cause, fix)
 	}
 	return table.Flush()
 }
