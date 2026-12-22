@@ -14,12 +14,14 @@ func main() {
 	switch {
 	case len(os.Args) == 1:
 		err = showAll("/sys/fs/cgroup")
+	case len(os.Args) == 2 && os.Args[1] == "bench":
+		bench()
 	case len(os.Args) == 2:
 		err = showOne(os.Args[1])
 	case len(os.Args) == 3 && os.Args[1] == "eat":
 		err = startEating(os.Args[2])
 	default:
-		err = errors.New("usage: CPUeater [cgroup folder | eat <threads>]")
+		err = errors.New("usage: CPUeater [cgroup folder | eat <threads> | bench]")
 	}
 	if err != nil {
 		fmt.Println("error:", err)
