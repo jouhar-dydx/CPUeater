@@ -12,6 +12,9 @@ import (
 // It returns 0 when the group has no limit.
 func readLimit(group string) (float64, error) {
 	data, err := os.ReadFile(filepath.Join(group, "cpu.max"))
+	if os.IsNotExist(err) {
+		return 0, nil // CPU limits aren't switched on for this group
+	}
 	if err != nil {
 		return 0, err
 	}
