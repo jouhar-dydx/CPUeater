@@ -79,7 +79,7 @@ func compare(before status, app App, name string) (status, string) {
 			name, app.Rates.Throttled, app.Cause, app.Fix)
 	case before.told && app.Rates.Throttled < calmAt:
 		now.told = false
-		return now, "" + name + " is no longer throttled"
+		return now, name + " is no longer throttled"
 	}
 	return now, ""
 }

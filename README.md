@@ -19,7 +19,7 @@ Look at `crowd`. It may use 2 CPUs and uses 0.34 on average, so a dashboard woul
 
 `fixed` does the same kind of work with the same limit, but with fewer threads. It is never frozen.
 
-CPUeater finds apps like `crowd`, names the cause and suggests a fix.
+CPUeater finds apps like `crowd`, names the cause and suggests a fix. It can also keep watching in the background and send alerts to Slack, Microsoft Teams and other tools.
 
 ## Contents
 
@@ -110,7 +110,15 @@ This is a benchmark with a made-up load. Your own app will give other numbers, s
 
 ## Install
 
-Download the ready-made program for Intel and AMD machines:
+To try it once without installing anything:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/jouhariya/CPUeater/main/run.sh | bash
+```
+
+[`run.sh`](run.sh) downloads the newest release for your machine, checks the file, runs it and cleans up. Add a command like this: `| bash -s -- bench`.
+
+To install it, download the ready-made program for Intel and AMD machines:
 
 ```bash
 curl -fLO https://github.com/jouhariya/CPUeater/releases/latest/download/CPUeater-linux-amd64
@@ -140,7 +148,7 @@ With Docker:
 docker build -t cpueater .
 ```
 
-The result is one file of 2 to 3 MB. It uses only the Go standard library and needs nothing else on the machine.
+The result is one file of about 7 MB. It uses only the Go standard library and needs nothing else on the machine.
 
 **You need** Linux with cgroup v2, such as Ubuntu 22.04 or newer. This command tells you which version you have:
 
@@ -184,6 +192,46 @@ this container  0.50   0.09  33%        short bursts  raise the limit to 1 CPU, 
 ```
 
 You do not have to go inside, though. A scan on the machine itself lists the same container with the short id that `docker ps` shows.
+
+### Keep watching and get alerts
+
+```bash
+CPUeater watch    # in this terminal, until you press Ctrl+C
+CPUeater start    # in the background
+CPUeater stop     # stop the one in the background
+```
+
+It scans every 30 seconds and stays quiet until something changes:
+
+```
+18:33:50 burst on gtx is throttled in 33% of periods
+Cause: short bursts
+Fix: raise the limit to 1 CPU, the most one thread can use
+```
+
+When the app is fine again, it tells you that too: `burst on gtx is no longer throttled`. An alert needs two bad scans in a row with 25% or more of the periods throttled, so short peaks do not bother anyone.
+
+`start` uses systemd, so CPUeater comes back after a crash:
+
+| Command | Runs | Good for |
+|---|---|---|
+| `CPUeater start` | while you are logged in, without root | a laptop |
+| `sudo CPUeater start` | from boot, even when nobody is logged in | a server |
+
+**Send the alerts to Slack, Teams or another tool.** Create a webhook there. That is a private web address, and everything sent to it shows up as a message:
+
+- **Slack:** create an app at [api.slack.com/apps](https://api.slack.com/apps) and turn on *Incoming Webhooks*.
+- **Microsoft Teams:** open the menu of a channel, choose *Workflows*, then *Send webhook alerts to a channel*.
+- **Discord, Mattermost and others:** look for *Webhooks* or *Integrations* in the settings.
+
+Then give CPUeater the address. `read -s` keeps it off your screen and out of your terminal history:
+
+```bash
+read -rsp "Webhook address: " CPUEATER_WEBHOOK && export CPUEATER_WEBHOOK
+CPUeater start
+```
+
+On a server, use `sudo --preserve-env=CPUEATER_WEBHOOK CPUeater start`. You only do this once, because `start` saves the address in a file that only its owner can read. Treat it like a password: anyone who has it can post in your channel.
 
 ### Use CPU on purpose
 
@@ -351,6 +399,12 @@ docker rm -f demo
 
 **One goroutine per group.** All groups are watched at the same time, so 200 groups take 10 seconds, the same as one. A lock protects the shared list of results.
 
+**Alert on changes, not on every scan.** Someone who gets the same message every 30 seconds soon stops reading them. The tool remembers what it has already said, and sends one message when a problem starts and one when it ends. If a message cannot be delivered, it tries again after the next scan.
+
+**systemd runs the background part.** Nearly every Linux server already has it. It restarts the tool after a crash, starts it at boot and keeps the logs, so none of that has to be written again here.
+
+**The webhook address stays secret.** It is read from the environment or a private file, not from the command line, where every user of the machine could see it. Go puts the full address into network errors, so the tool removes it before printing them.
+
 **No Kubernetes login.** The pod names come from file names on the node. The tool needs no API access, no token and no extra permissions in the cluster.
 
 **`eat` and `bench` are separate.** `eat` works for a fixed time, which makes steady bursts. `bench` does a fixed amount of work, which is the only fair way to compare waiting times.
@@ -369,9 +423,14 @@ docker rm -f demo
 | `explain.go` | Names the cause and the fix |
 | `scan.go` | Finds all groups, watches them together and prints the table |
 | `name.go` | Turns folder names into readable names |
+| `watch.go` | Scans again and again, and decides when to send an alert |
+| `alert.go` | Sends an alert to Slack, Teams and other tools |
+| `background.go` | Starts and stops the background service |
 | `eat.go` | Uses CPU on purpose |
 | `bench.go` | Measures p50 and p99 |
-| `explain_test.go`, `name_test.go` | Tests |
+| `explain_test.go`, `name_test.go`, `alert_test.go` | Tests |
+| `run.sh` | Runs the newest release without installing it |
+| `CHANGELOG.md` | What changed in each version |
 | `Dockerfile` | Builds the small image |
 | `.github/workflows/ci.yml` | Runs the tests on every push and builds the downloads |
 
@@ -384,13 +443,15 @@ go test ./...
 
 - `explain_test.go` checks each cause with made-up numbers.
 - `name_test.go` checks the name formats of systemd, Docker, Kubernetes, GNOME and snap.
+- `alert_test.go` checks when an alert is sent, what each tool receives, and that the webhook address never shows up in an error.
 
 The parts that decide something do not read files or wait, so the tests finish in milliseconds. The measuring is tested for real: on every push, GitHub Actions starts an app with a limit of 0.5 CPU, lets it work in bursts, and checks that the tool reports `short bursts`.
 
 ## Limits of this tool
 
 - **cgroup v2 only.** Older systems such as Ubuntu 20.04 and Amazon Linux 2 use version 1. There the table stays empty.
-- **It watches for 10 seconds.** Throttling that happens at another time is not seen.
+- **It watches for 10 seconds.** Throttling that happens at another time is not seen. `watch` looks at 10 of every 30 seconds.
+- **Alerts were tested against a small local web server.** The messages follow the documentation of each tool, but not every tool has been tried for real.
 - **Below 1 CPU it cannot count threads.** It reports `short bursts` even if several threads caused it. Raising the limit to 1 is still a good first step. If the app is still throttled after that, the tool will name the threads.
 - **Limits can be set higher up.** If a parent group is throttled, the apps below it are slowed down too. The tool shows this on the row of the parent, not on the rows of the apps.
 - **Not tried on a real Kubernetes cluster yet.** The pod names have tests, but only with made-up data.
@@ -405,6 +466,8 @@ The parts that decide something do not read files or wait, so the tests finish i
 - [x] Run in Docker
 - [x] Measure p99 before and after a fix
 - [x] Run the tests on every push, and offer ready-made downloads
+- [x] Send alerts to Slack, Teams and other tools
+- [x] Run in the background
 - [ ] Test on a real Kubernetes cluster
 - [ ] Support cgroup v1
 
@@ -423,7 +486,7 @@ It depends. Without a limit an app is never throttled, but one busy app can take
 It reads a few small files for each group and sleeps for the rest of the 10 seconds. Run `time CPUeater` to see the cost on your machine.
 
 **Does it change anything?**
-No. A scan only reads files. You apply the fixes yourself.
+It never changes your apps or their limits. You apply the fixes yourself, and a scan only reads files. Only `CPUeater start` writes something: a copy of itself, a systemd unit file, and the webhook address if you gave one. With `sudo` these are `/usr/local/bin/CPUeater`, `/etc/systemd/system/cpueater.service` and `/etc/cpueater.env`. Without, they are in `.local/bin`, `.config/systemd/user` and `.config` in your home folder. To remove it completely, run `CPUeater stop` and delete them.
 
 **Does it run on Windows or macOS?**
 No. CPU limits like these are part of the Linux kernel.

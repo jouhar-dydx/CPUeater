@@ -54,6 +54,10 @@ jobs:
           sha256sum CPUeater-linux-* > checksums.txt
 
       - name: Publish the downloads
-        run: gh release create "$GITHUB_REF_NAME" CPUeater-linux-* checksums.txt --generate-notes
+        run: |
+          # The text of the release is this version's part of the changelog.
+          awk -v version="${GITHUB_REF_NAME#v}" '/^## /{show = $2 == version; next} show' CHANGELOG.md > notes.md
+          grep -q . notes.md || { echo "CHANGELOG.md has nothing about $GITHUB_REF_NAME"; exit 1; }
+          gh release create "$GITHUB_REF_NAME" CPUeater-linux-* checksums.txt --notes-file notes.md
         env:
           GH_TOKEN: ${{ github.token }}
