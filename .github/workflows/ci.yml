@@ -1,0 +1,59 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: Check formatting
+        run: test -z "$(gofmt -l .)"
+      - name: Check for common mistakes
+        run: go vet ./...
+      - name: Run the tests
+        run: go test -race ./...
+
+      - name: Find real throttling
+        run: |
+          go build
+          sudo systemd-run --unit=burst -p CPUQuota=50% "$PWD/CPUeater" eat 1
+          ./CPUeater /sys/fs/cgroup/system.slice/burst.service | tee result.txt
+          grep "short bursts" result.txt
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: Build for Intel/AMD and ARM
+        run: |
+          for arch in amd64 arm64; do
+            CGO_ENABLED=0 GOARCH=$arch go build -trimpath -ldflags="-s -w" -o "CPUeater-linux-$arch" .
+          done
+          sha256sum CPUeater-linux-* > checksums.txt
+
+      - name: Publish the downloads
+        run: gh release create "$GITHUB_REF_NAME" CPUeater-linux-* checksums.txt --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
