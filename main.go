@@ -9,6 +9,15 @@ import (
 	"time"
 )
 
+const usage = `usage:
+  CPUeater                   scan the whole machine once
+  CPUeater <cgroup folder>   explain one app
+  CPUeater watch             keep watching in this terminal, and send alerts
+  CPUeater start             do that in the background, also after a reboot
+  CPUeater stop              stop the one in the background
+  CPUeater eat <threads>     use CPU on purpose, to test with
+  CPUeater bench             measure p50 and p99`
+
 func main() {
 	var err error
 	switch {
@@ -16,12 +25,20 @@ func main() {
 		err = showAll("/sys/fs/cgroup")
 	case len(os.Args) == 2 && os.Args[1] == "bench":
 		bench()
+	case len(os.Args) == 2 && os.Args[1] == "watch":
+		err = watch("/sys/fs/cgroup", os.Getenv("CPUEATER_WEBHOOK"))
+	case len(os.Args) == 2 && os.Args[1] == "start":
+		err = start(os.Getenv("CPUEATER_WEBHOOK"))
+	case len(os.Args) == 2 && os.Args[1] == "stop":
+		err = stop()
+	case len(os.Args) == 2 && (os.Args[1] == "help" || os.Args[1] == "-h" || os.Args[1] == "--help"):
+		fmt.Println(usage)
 	case len(os.Args) == 2:
 		err = showOne(os.Args[1])
 	case len(os.Args) == 3 && os.Args[1] == "eat":
 		err = startEating(os.Args[2])
 	default:
-		err = errors.New("usage: CPUeater [cgroup folder | eat <threads> | bench]")
+		err = errors.New(usage)
 	}
 	if err != nil {
 		fmt.Println("error:", err)
