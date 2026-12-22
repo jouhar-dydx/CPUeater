@@ -1,5 +1,7 @@
 # CPUeater
 
+[![ci](https://github.com/jouhar-dydx/CPUeater/actions/workflows/ci.yml/badge.svg)](https://github.com/jouhar-dydx/CPUeater/actions/workflows/ci.yml)
+
 **Shows what is eating the CPU on a Linux machine, and explains why an app is being slowed down by its CPU limit.**
 
 ```
@@ -37,6 +39,7 @@ CPUeater finds apps like `crowd`, names the cause and suggests a fix.
 - [Roadmap](#roadmap)
 - [Questions](#questions)
 - [Further reading](#further-reading)
+- [License](#license)
 
 ## The problem
 
@@ -107,6 +110,16 @@ This is a benchmark with a made-up load. Your own app will give other numbers, s
 
 ## Install
 
+Download the ready-made program for Intel and AMD machines:
+
+```bash
+curl -fLO https://github.com/jouhar-dydx/CPUeater/releases/latest/download/CPUeater-linux-amd64
+chmod +x CPUeater-linux-amd64
+sudo mv CPUeater-linux-amd64 /usr/local/bin/CPUeater
+```
+
+For ARM machines, such as AWS Graviton or a Raspberry Pi with a 64-bit system, use `CPUeater-linux-arm64` instead. The [release page](https://github.com/jouhar-dydx/CPUeater/releases) also has `checksums.txt`, so you can check your download.
+
 With Go:
 
 ```bash
@@ -127,7 +140,7 @@ With Docker:
 docker build -t cpueater .
 ```
 
-The result is one file of about 3 MB. It uses only the Go standard library and needs nothing else on the machine.
+The result is one file of 2 to 3 MB. It uses only the Go standard library and needs nothing else on the machine.
 
 **You need** Linux with cgroup v2, such as Ubuntu 22.04 or newer. This command tells you which version you have:
 
@@ -360,6 +373,7 @@ docker rm -f demo
 | `bench.go` | Measures p50 and p99 |
 | `explain_test.go`, `name_test.go` | Tests |
 | `Dockerfile` | Builds the small image |
+| `.github/workflows/ci.yml` | Runs the tests on every push and builds the downloads |
 
 ## Tests
 
@@ -371,7 +385,7 @@ go test ./...
 - `explain_test.go` checks each cause with made-up numbers.
 - `name_test.go` checks the name formats of systemd, Docker, Kubernetes, GNOME and snap.
 
-The parts that decide something do not read files or wait, so the tests finish in milliseconds. I tested the measuring itself by hand with the commands in [Try it yourself](#try-it-yourself).
+The parts that decide something do not read files or wait, so the tests finish in milliseconds. The measuring is tested for real: on every push, GitHub Actions starts an app with a limit of 0.5 CPU, lets it work in bursts, and checks that the tool reports `short bursts`.
 
 ## Limits of this tool
 
@@ -390,7 +404,7 @@ The parts that decide something do not read files or wait, so the tests finish i
 - [x] Readable names
 - [x] Run in Docker
 - [x] Measure p99 before and after a fix
-- [ ] Run the tests on every push, and offer ready-made downloads
+- [x] Run the tests on every push, and offer ready-made downloads
 - [ ] Test on a real Kubernetes cluster
 - [ ] Support cgroup v1
 
@@ -419,3 +433,7 @@ No. CPU limits like these are part of the Linux kernel.
 - [CFS Bandwidth Control](https://docs.kernel.org/scheduler/sched-bwc.html): how the kernel enforces CPU limits
 - [Control Group v2](https://docs.kernel.org/admin-guide/cgroup-v2.html): what `cpu.max` and `cpu.stat` contain
 - [Container-aware GOMAXPROCS](https://go.dev/blog/container-aware-gomaxprocs): how Go 1.25 avoids this problem
+
+## License
+
+[MIT](LICENSE). You may use, change and share it freely.
