@@ -1,4 +1,4 @@
-<h1 align="center"><img src="assets/banner.svg" alt="CPUeater: finds out who ate your CPU" width="640"></h1>
+<h1 align="center"><img src="https://raw.githubusercontent.com/jouhariya/CPUeater/fb67f57cd9aec2be7e57328ea724905d66d7c7f2/assets/banner.svg" alt="CPUeater: finds out who ate your CPU" width="640"></h1>
 
 [![ci](https://github.com/jouhariya/CPUeater/actions/workflows/ci.yml/badge.svg)](https://github.com/jouhariya/CPUeater/actions/workflows/ci.yml)
 
